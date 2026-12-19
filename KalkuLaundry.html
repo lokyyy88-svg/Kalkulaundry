@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KalkuLaundry: Penghitung Tagihan Laundry</title>
+<meta name="claude:search" content="Kalkulator tagihan laundry kiloan untuk kasir. Isi nama, berat, layanan, jumlah kunjungan, dan antar-jemput, lalu muncul nota dengan diskon member dan ongkir. Tampilan seperti nota kertas, ada tabel riwayat transaksi. Mirip kalkulator kasir atau point of sale sederhana.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#e9f1f4; --card:#ffffff; --ink:#13232d; --muted:#53666f; --line:#c9d8de;
+  --accent:#0b6e79; --accent-ink:#ffffff; --paper:#fffef9; --err:#a42424; --err-bg:#fbe9e9;
+  --head:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"Courier Prime","Courier New",ui-monospace,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1b21; --card:#172a33; --ink:#e8f1f4; --muted:#9bb2bb; --line:#2b4450;
+    --accent:#4fc3cf; --accent-ink:#06242a; --paper:#1d323c; --err:#ffb4b4; --err-bg:#3a1f22;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1b21; --card:#172a33; --ink:#e8f1f4; --muted:#9bb2bb; --line:#2b4450;
+  --accent:#4fc3cf; --accent-ink:#06242a; --paper:#1d323c; --err:#ffb4b4; --err-bg:#3a1f22;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 40px}
+h1{font:700 clamp(1.7rem,5vw,2.4rem)/1.1 var(--head);margin:8px 0 4px}
+.sub{color:var(--muted);margin:0 0 20px;max-width:60ch}
+.grid{display:grid;gap:20px;grid-template-columns:1fr}
+@media(min-width:820px){.grid{grid-template-columns:1fr 1fr;align-items:start}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{font:700 1.15rem var(--head);margin:0 0 12px}
+label{display:block;font-weight:600;font-size:.92rem;margin:12px 0 4px}
+input,select{width:100%;padding:11px 12px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hint{font-size:.82rem;color:var(--muted);margin-top:3px}
+.btns{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+button{font:600 1rem var(--head);padding:12px 18px;border-radius:8px;border:1px solid var(--accent);cursor:pointer;min-height:44px}
+.primary{background:var(--accent);color:var(--accent-ink);flex:1}
+.ghost{background:transparent;color:var(--accent)}
+.err{background:var(--err-bg);color:var(--err);border-radius:8px;padding:12px;font-weight:600}
+.empty{color:var(--muted)}
+.nota{background:var(--paper);border:1px dashed var(--line);border-radius:4px;padding:18px 16px;font-family:var(--mono);font-size:.95rem}
+.nota h3{font:700 1.05rem var(--mono);text-align:center;margin:0 0 10px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
+.row span:last-child{text-align:right}
+hr{border:0;border-top:1px dashed var(--muted);margin:10px 0}
+.total{font-weight:700;font-size:1.2rem}
+.wide{grid-column:1/-1}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:.9rem}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+td.n,th.n{text-align:right}
+.foot{margin-top:24px;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>KalkuLaundry</h1>
+  <p class="sub">Hitung tagihan laundry kiloan lengkap dengan diskon member dan ongkos antar-jemput. Isi data pelanggan, lalu nota muncul otomatis.</p>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="h-input">
+      <h2 id="h-input">Data transaksi</h2>
+      <form id="f" novalidate>
+        <label for="nama">Nama pelanggan</label>
+        <input id="nama" type="text" autocomplete="off" placeholder="Contoh: Dina Safitri">
+
+        <label for="berat">Berat cucian (kg)</label>
+        <input id="berat" type="number" inputmode="decimal" step="0.1" placeholder="Contoh: 4,5">
+
+        <label for="layanan">Jenis layanan</label>
+        <select id="layanan">
+          <option value="1">Reguler: Rp6.000/kg</option>
+          <option value="2">Ekspres: Rp9.000/kg</option>
+          <option value="3">Kilat: Rp12.000/kg</option>
+        </select>
+
+        <label for="kunjungan">Jumlah kunjungan sebelumnya</label>
+        <input id="kunjungan" type="number" inputmode="numeric" min="0" step="1" value="0">
+        <div class="hint">Gold 10 kunjungan ke atas (diskon 15%), Silver 5 ke atas (10%), Basic di bawah 5 (tanpa diskon).</div>
+
+        <label for="antar">Antar-jemput</label>
+        <select id="antar">
+          <option value="t">Tidak</option>
+          <option value="y">Ya</option>
+        </select>
+        <div class="hint">Ongkos Rp5.000, gratis jika berat 5 kg atau lebih.</div>
+
+        <div class="btns">
+          <button type="submit" class="primary">Hitung tagihan</button>
+          <button type="button" class="ghost" id="reset">Kosongkan form</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="h-nota" aria-live="polite">
+      <h2 id="h-nota">Nota</h2>
+      <div id="out"><p class="empty">Isi form di samping, lalu pilih “Hitung tagihan”.</p></div>
+    </section>
+
+    <section class="card wide" aria-labelledby="h-riwayat">
+      <h2 id="h-riwayat">Riwayat transaksi (sesi ini)</h2>
+      <div class="scroll" id="hist"><p class="empty">Belum ada transaksi.</p></div>
+      <div class="btns"><button type="button" class="ghost" id="clear">Hapus riwayat</button></div>
+    </section>
+  </div>
+  <p class="foot">UAS Pemrograman Dasar · RizqyAgung Istianto · NIM 73010260087 · Kelas 1C · Teknologi Informasi, FST UIN Salatiga. Riwayat hanya disimpan sementara di halaman ini dan hilang saat dimuat ulang.</p>
+</main>
+
+<script>
+var TARIF = {1:["Reguler",6000], 2:["Ekspres",9000], 3:["Kilat",12000]};
+var riwayat = [];
+function rp(n){ return "Rp" + Math.round(n).toLocaleString("id-ID"); }
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+
+// Empat blok keputusan sesuai rancangan UTS
+function hitung(nama, berat, layanan, kunj, antar){
+  // Blok 1: validasi berat
+  if (!(berat > 0)) return {error:"Berat cucian tidak valid. Isi berat lebih dari 0 kg."};
+  // Blok 2: tarif
+  var namaLayanan, tarif;
+  if (layanan === 1){ namaLayanan="Reguler"; tarif=6000; }
+  else if (layanan === 2){ namaLayanan="Ekspres"; tarif=9000; }
+  else if (layanan === 3){ namaLayanan="Kilat"; tarif=12000; }
+  else return {error:"Jenis layanan tidak dikenal."};
+  var subtotal = berat * tarif;
+  // Blok 3: level member
+  var level, persen;
+  if (kunj >= 10){ level="Gold"; persen=15; }
+  else if (kunj >= 5){ level="Silver"; persen=10; }
+  else { level="Basic"; persen=0; }
+  var potongan = subtotal * persen / 100;
+  // Blok 4: ongkir (if-else bersarang)
+  var ongkir, status;
+  if (antar !== "y"){ ongkir=0; status="Tanpa antar-jemput"; }
+  else {
+    if (berat >= 5){ ongkir=0; status="Antar-jemput gratis (berat 5 kg atau lebih)"; }
+    else { ongkir=5000; status="Antar-jemput berbayar"; }
+  }
+  return {error:null, nama:nama, berat:berat, layanan:namaLayanan, tarif:tarif, subtotal:subtotal,
+          level:level, persen:persen, potongan:potongan, ongkir:ongkir, total:subtotal-potongan+ongkir, status:status};
+}
+
+function tampilNota(h){
+  var out = document.getElementById("out");
+  if (h.error){ out.innerHTML = '<div class="err" role="alert">'+esc(h.error)+'</div>'; return; }
+  out.innerHTML =
+   '<div class="nota"><h3>NOTA KALKULAUNDRY</h3>'+
+   '<div class="row"><span>Pelanggan</span><span>'+esc(h.nama)+'</span></div>'+
+   '<div class="row"><span>Layanan</span><span>'+h.layanan+' ('+rp(h.tarif)+'/kg)</span></div>'+
+   '<div class="row"><span>Berat</span><span>'+h.berat+' kg</span></div><hr>'+
+   '<div class="row"><span>Subtotal</span><span>'+rp(h.subtotal)+'</span></div>'+
+   '<div class="row"><span>Member '+h.level+' ('+h.persen+'%)</span><span>- '+rp(h.potongan)+'</span></div>'+
+   '<div class="row"><span>Ongkir</span><span>+ '+rp(h.ongkir)+'</span></div>'+
+   '<div class="row"><span>Status</span><span>'+h.status+'</span></div><hr>'+
+   '<div class="row total"><span>TOTAL BAYAR</span><span>'+rp(h.total)+'</span></div></div>';
+}
+
+function tampilRiwayat(){
+  var box = document.getElementById("hist");
+  if (!riwayat.length){ box.innerHTML='<p class="empty">Belum ada transaksi.</p>'; return; }
+  var rows = riwayat.map(function(h,i){
+    return '<tr><td>'+(i+1)+'</td><td>'+esc(h.nama)+'</td><td class="n">'+h.berat+'</td><td>'+h.layanan+'</td><td>'+h.level+'</td><td class="n">'+rp(h.ongkir)+'</td><td class="n">'+rp(h.total)+'</td></tr>';
+  }).join("");
+  var jumlah = riwayat.reduce(function(a,h){return a+h.total;},0);
+  box.innerHTML = '<table><thead><tr><th>No</th><th>Pelanggan</th><th class="n">Berat (kg)</th><th>Layanan</th><th>Member</th><th class="n">Ongkir</th><th class="n">Total</th></tr></thead><tbody>'+rows+
+    '</tbody><tfoot><tr><th colspan="6">Jumlah '+riwayat.length+' transaksi</th><th class="n">'+rp(jumlah)+'</th></tr></tfoot></table>';
+}
+
+document.getElementById("f").addEventListener("submit", function(e){
+  e.preventDefault();
+  var nama = document.getElementById("nama").value.trim() || "Pelanggan";
+  var berat = parseFloat(document.getElementById("berat").value.replace(",","."));
+  var layanan = parseInt(document.getElementById("layanan").value,10);
+  var kunj = parseInt(document.getElementById("kunjungan").value,10);
+  if (isNaN(kunj) || kunj < 0) kunj = 0;
+  var antar = document.getElementById("antar").value;
+  var h = hitung(nama, berat, layanan, kunj, antar);
+  tampilNota(h);
+  if (!h.error){ riwayat.push(h); tampilRiwayat(); }
+});
+document.getElementById("reset").addEventListener("click", function(){
+  document.getElementById("f").reset();
+  document.getElementById("out").innerHTML='<p class="empty">Isi form di samping, lalu pilih “Hitung tagihan”.</p>';
+});
+document.getElementById("clear").addEventListener("click", function(){ riwayat=[]; tampilRiwayat(); });
+</script>
+</body>
+</html>
